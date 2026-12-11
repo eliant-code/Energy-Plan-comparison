@@ -659,6 +659,7 @@
 
     byId("githubToken").addEventListener("input", updateUploadButton);
     byId("saveBillButton").addEventListener("click", uploadBillToPrivateRepo);
+    window.addEventListener("pagehide", () => { byId("githubToken").value = ""; });
 
     ids.slice(0,9).forEach((id) => {
       byId(id).addEventListener("input", updateModel);
