@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Electricity plan comparison</title>
+  <style>
+    :root {
+      --ink: #172c31;
+      --muted: #5d7071;
+      --paper: #f4f5f1;
+      --surface: #ffffff;
+      --line: #d9e1dc;
+      --green: #176455;
+      --green-deep: #10483f;
+      --green-soft: #e7f1eb;
+      --lime: #cde66e;
+      --sand: #f0eadc;
+      --orange: #bd5e30;
+      --shadow: 0 16px 40px rgba(19, 48, 47, .08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.45; }
+    button, input, select { font: inherit; }
+    a { color: var(--green); }
+    .wrap { width: min(1180px, calc(100% - 36px)); margin-inline: auto; }
+    .hero { color: #f8faf4; background: var(--green-deep); padding: 28px 0 34px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+    .eyebrow { margin: 0 0 12px; color: var(--lime); font-size: .75rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; max-width: 760px; font-size: clamp(2rem, 4vw, 3.45rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 650; }
+    .hero-copy { margin: 14px 0 0; max-width: 720px; color: #d7e6dc; font-size: 1.02rem; }
+    .source-link { flex: 0 0 auto; padding: 10px 14px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; color: white; text-decoration: none; font-size: .88rem; }
+    .source-link:hover { background: rgba(255,255,255,.1); }
+    .context-line { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+    .context-pill { border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 6px 10px; color: #eff6ec; background: rgba(255,255,255,.06); font-size: .82rem; }
+    main { padding: 26px 0 44px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-bottom: 18px; }
+    .summary { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 17px 18px; box-shadow: var(--shadow); min-height: 118px; }
+    .summary-label { color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .summary-value { display: block; margin-top: 7px; font-size: 1.65rem; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .summary-note { margin: 4px 0 0; color: var(--muted); font-size: .86rem; }
+    .summary.best { background: var(--green-soft); border-color: #bdd7c8; }
+    .summary.best .summary-value { color: var(--green-deep); }
+    .workspace { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0,1fr); align-items: start; gap: 18px; }
+    .panel { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+    .scenario { position: sticky; top: 14px; padding: 20px; }
+    .section-kicker { margin: 0 0 7px; color: var(--green); font-size: .73rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h2 { margin: 0; font-size: 1.35rem; letter-spacing: -.025em; }
+    .section-intro { margin: 7px 0 17px; color: var(--muted); font-size: .88rem; }
+    .field { display: grid; gap: 5px; margin: 0 0 13px; }
+    .field label, .field-label { font-size: .82rem; font-weight: 650; }
+    .field small { color: var(--muted); font-size: .74rem; line-height: 1.35; }
+    .input-wrap { position: relative; }
+    .input-wrap input { width: 100%; padding: 10px 58px 10px 11px; border: 1px solid #c8d5ce; border-radius: 9px; background: #fbfcf9; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .input-wrap input:focus, .searchbox:focus, .sort-select:focus, .rate-input:focus { outline: 3px solid rgba(44, 134, 111, .18); border-color: var(--green); }
+    .unit { position: absolute; top: 50%; right: 11px; transform: translateY(-50%); color: var(--muted); font-size: .78rem; pointer-events: none; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-row { display: flex; align-items: flex-start; gap: 9px; margin: 3px 0 14px; font-size: .81rem; }
+    .check-row input { margin: 3px 0 0; accent-color: var(--green); }
+    .divider { border: 0; border-top: 1px solid var(--line); margin: 17px 0; }
+    .scenario-readout { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .readout { padding: 11px 12px; border-radius: 11px; background: #f1f5f1; }
+    .readout span { display: block; color: var(--muted); font-size: .72rem; }
+    .readout strong { display: block; margin-top: 3px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .model-note { margin: 14px 0 0; color: var(--muted); font-size: .74rem; }
+    .results { min-width: 0; padding: 20px; }
+    .results-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 13px; }
+    .results-count { margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
+    .tools { display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; }
+    .searchbox, .sort-select { min-height: 40px; border: 1px solid #c8d5ce; border-radius: 9px; background: #fbfcf9; color: var(--ink); padding: 8px 10px; }
+    .searchbox { width: min(220px, 46vw); }
+    .sort-select { min-width: 190px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th { padding: 10px 8px; color: var(--muted); border-bottom: 1px solid var(--line); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 12px 8px; border-bottom: 1px solid #e9eeea; vertical-align: top; }
+    tbody tr:hover { background: #f7faf7; }
+    .rank { width: 36px; color: #80908a; font-size: .78rem; font-variant-numeric: tabular-nums; }
+    .offer-name { font-weight: 700; line-height: 1.28; }
+    .retailer { display: block; margin-top: 3px; color: var(--muted); font-size: .77rem; }
+    .offer-id { display: block; margin-top: 3px; color: #81908a; font-size: .7rem; }
+    .price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .quote-input { width: 96px; max-width: 100%; padding: 7px; border: 1px solid #c8d5ce; border-radius: 7px; background: #fbfcf9; font-variant-numeric: tabular-nums; }
+    .price-sub { display: block; margin-top: 3px; color: var(--muted); font-size: .73rem; font-weight: 400; white-space: normal; }
+    .saving { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .saving.positive { color: var(--green); }
+    .saving.negative { color: var(--orange); }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 5px; min-width: 130px; }
+    .tag { display: inline-flex; border-radius: 999px; background: var(--sand); color: #614c2e; padding: 3px 7px; font-size: .68rem; line-height: 1.25; }
+    .tag.good { background: var(--green-soft); color: var(--green-deep); }
+    .tag.warn { background: #fff0e8; color: #8d431f; }
+    details.offer-details { margin-top: 8px; }
+    details.offer-details summary { color: var(--green); font-size: .76rem; font-weight: 650; cursor: pointer; }
+    .detail-body { padding: 10px 0 2px; color: var(--muted); font-size: .77rem; }
+    .detail-body p { margin: 0 0 7px; }
+    .rate-grid { display: grid; grid-template-columns: repeat(3, minmax(95px,1fr)); gap: 7px; margin-top: 9px; }
+    .rate-field { display: grid; gap: 4px; }
+    .rate-field label { font-size: .68rem; font-weight: 650; color: var(--ink); }
+    .rate-input { width: 100%; min-width: 0; padding: 7px; border: 1px solid #c8d5ce; border-radius: 7px; background: #fbfcf9; font-size: .76rem; font-variant-numeric: tabular-nums; }
+    .rate-field small { color: var(--muted); font-size: .66rem; }
+    .empty { padding: 24px 10px; text-align: center; color: var(--muted); }
+    .bottom-note { margin: 16px 0 0; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; }
+    .footer { padding: 0 0 28px; color: var(--muted); font-size: .76rem; }
+    @media (max-width: 850px) {
+      .workspace { grid-template-columns: 1fr; }
+      .scenario { position: static; }
+      .results-head { align-items: flex-start; flex-direction: column; }
+      .tools { justify-content: flex-start; width: 100%; }
+      .searchbox { flex: 1 1 180px; }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 24px, 1180px); }
+      .hero { padding: 22px 0 25px; }
+      .hero-top { flex-direction: column; gap: 16px; }
+      .summary-grid { grid-template-columns: 1fr; gap: 9px; }
+      .summary { min-height: 0; padding: 13px 15px; }
+      .summary-value { font-size: 1.4rem; }
+      .scenario, .results { padding: 16px; }
+      .field-row { grid-template-columns: 1fr 1fr; }
+      .table-wrap { margin-inline: -8px; padding-inline: 8px; }
+      table { min-width: 760px; }
+      .rate-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">Victorian Energy Compare · captured 10 Dec 2026</p>
+          <h1>Compare the plans<br>against your home.</h1>
+          <p class="hero-copy">Twenty-five time-varying electricity offers for Powercor, with a solar and battery scenario you can adjust.</p>
+          <div class="context-line" aria-label="Offer context">
+            <span class="context-pill">Powercor network</span>
+            <span class="context-pill">One retailer offer each</span>
+          </div>
+        </div>
+        <a class="source-link" href="https://compare.energy.vic.gov.au/" target="_blank" rel="noreferrer">Open Victorian Energy Compare ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="summary-grid" aria-label="Comparison overview">
+      <article class="summary best">
+        <span class="summary-label">Offers in this comparison</span>
+        <strong class="summary-value">25</strong>
+        <p class="summary-note">For the Powercor network.</p>
+      </article>
+      <article class="summary">
+        <span class="summary-label">What-if tools</span>
+        <strong class="summary-value">Solar + battery</strong>
+        <p class="summary-note">Adjust usage, generation, storage, and tariff assumptions.</p>
+      </article>
+      <article class="summary">
+        <span class="summary-label">Your inputs</span>
+        <strong class="summary-value">On this device</strong>
+        <p class="summary-note">Quotes are saved in this browser only.</p>
+      </article>
+    </section>
+
+    <div class="workspace">
+      <aside class="panel scenario" aria-labelledby="scenario-title">
+        <p class="section-kicker">Your what-if</p>
+        <h2 id="scenario-title">Solar & battery inputs</h2>
+        <p class="section-intro">Change the assumptions to see a modeled annual cost for each offer.</p>
+
+        <div class="field">
+          <label for="dailyUse">Home electricity use</label>
+          <div class="input-wrap"><input id="dailyUse" type="number" min="0" max="200" step="0.1" value=""><span class="unit">kWh/day</span></div>
+          <small>Enter the average daily use you want to compare.</small>
+        </div>
+        <div class="field">
+          <label for="solarGeneration">Solar generation</label>
+          <div class="input-wrap"><input id="solarGeneration" type="number" min="0" max="200" step="0.1" value="0"><span class="unit">kWh/day</span></div>
+          <small>Use the system’s average daily output, not its panel rating.</small>
+        </div>
+        <div class="field">
+          <label for="selfUse">Solar used directly at home <output id="selfUseOut">35%</output></label>
+          <input id="selfUse" type="range" min="0" max="100" step="1" value="35">
+          <small>Share of solar generation used before it reaches the battery or grid.</small>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="battery">Usable battery size</label>
+            <div class="input-wrap"><input id="battery" type="number" min="0" max="100" step="0.1" value="0"><span class="unit">kWh</span></div>
+          </div>
+          <div class="field">
+            <label for="efficiency">Battery efficiency</label>
+            <div class="input-wrap"><input id="efficiency" type="number" min="1" max="100" step="1" value="90"><span class="unit">%</span></div>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="importRate">Average import rate</label>
+            <div class="input-wrap"><input id="importRate" type="number" min="0" max="200" step="0.1" value=""><span class="unit">¢/kWh</span></div>
+          </div>
+          <div class="field">
+            <label for="fitRate">Feed-in tariff</label>
+            <div class="input-wrap"><input id="fitRate" type="number" min="0" max="200" step="0.1" value="0"><span class="unit">¢/kWh</span></div>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="supplyRate">Supply charge</label>
+            <div class="input-wrap"><input id="supplyRate" type="number" min="0" max="1000" step="0.1" value=""><span class="unit">¢/day</span></div>
+            <small>Enter an offer rate; plan-specific overrides can be added below.</small>
+          </div>
+          <div class="field">
+            <label for="currentAnnual">Current plan estimate</label>
+            <div class="input-wrap"><input id="currentAnnual" type="number" min="0" max="100000" step="1" value=""><span class="unit">$/year</span></div>
+          </div>
+        </div>
+        <hr class="divider">
+        <div class="scenario-readout" aria-live="polite">
+          <div class="readout"><span>Solar used at home</span><strong id="solarUsedOut">0.0 kWh/day</strong></div>
+          <div class="readout"><span>Battery to home</span><strong id="batteryOut">0.0 kWh/day</strong></div>
+          <div class="readout"><span>Exported to grid</span><strong id="exportOut">0.0 kWh/day</strong></div>
+          <div class="readout"><span>Best modeled estimate</span><strong id="bestOut">Enter plan quotes</strong></div>
+        </div>
+        <p class="model-note">Enter the usage and rate assumptions you want to compare. Battery charging is estimated from surplus solar and assumes one cycle per day. Published offer estimates are historical and may differ from current quotes.</p>
+      </aside>
+
+      <section class="panel results" aria-labelledby="offers-title">
+        <div class="results-head">
+          <div>
+            <p class="section-kicker">The offer list</p>
+            <h2 id="offers-title">25 available offers</h2>
+            <p class="results-count" id="resultsCount" aria-live="polite">Sorted by modeled annual cost.</p>
+          </div>
+          <div class="tools">
+            <input class="searchbox" id="search" type="search" placeholder="Find a retailer or plan" aria-label="Find a retailer or plan">
+            <select class="sort-select" id="sort" aria-label="Sort offers">
+              <option value="scenario">Modeled annual cost</option>
+              <option value="site">Entered annual quote</option>
+              <option value="saving">Savings vs current plan</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">#</th><th scope="col">Retailer & offer</th><th scope="col">Annual quote</th><th scope="col">Modeled cost</th><th scope="col">Vs current</th><th scope="col">Offer notes</th></tr></thead>
+            <tbody id="planRows"></tbody>
+          </table>
+        </div>
+        <p class="bottom-note">Enter annual offer quotes to rank plans. Prices and terms change; verify current details with each retailer. Solar and battery results are simplified estimates, not retailer quotes.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap footer">Source: <a href="https://compare.energy.vic.gov.au/" target="_blank" rel="noreferrer">Victorian Energy Compare</a>. Offer prices and terms change; check current retailer details before switching. Inputs stay in this browser and are not uploaded.</footer>
+
+  <script>
+    const plans = [
+      {retailer:"GloBird Energy",name:"Combo GLOHOME Residential (Flexible Rate) Powercor",id:"GLO811988MR",tags:["5% conditional discount","Incentive","Contingent offer"],tagTypes:["warn","good","warn"],signup:false,notes:"The offer page lists a conditional discount of up to 5%: 2% for paying by the due date, another 2% with gas and electricity at the same premises on one account and paid by the due date, and 1% for paying by direct debit by the due date. The offer detail lists a local call centre and no credit-card processing fees as an incentive.",rates:"Offer detail rates: supply 105.60¢/day. Usage: 33.44¢/kWh 4–9pm; 18.15¢/kWh 9pm–11am; 13.42¢/kWh 11am–4pm. Feed-in: 3.00¢/kWh 4–9pm; 0.10¢/kWh 9pm–10am and 2–4pm; 0¢/kWh 10am–2pm."},
+      {retailer:"Tango Energy",name:"Everyday Easy",id:"TAN797779MR",tags:["Sign-up online"],tagTypes:["good"],signup:true},
+      {retailer:"OVO Energy",name:"The One Plan - NOV2026",id:"OVO811731MR",tags:["Sign-up online"],tagTypes:["good"],signup:true},
+      {retailer:"1st Energy",name:"1st Emerald, Residential - Time of Use",id:"1ST787449MR",tags:["No features"],tagTypes:[""],signup:false},
+      {retailer:"Flipped Energy",name:"Freedom Switched On 2.1! Midday Power",id:"FLI814692MR",tags:["Discount applied","Zero-price period"],tagTypes:["warn","good"],signup:false},
+      {retailer:"Alinta Energy",name:"HomeDeal Smart - Time of Use (Interval)",id:"ALI812657MR",tags:["Sign-up online"],tagTypes:["good"],signup:true},
+      {retailer:"Lumo Energy",name:"Lumo Plus",id:"LU2802142MR",tags:["No features"],tagTypes:[""],signup:false},
+      {retailer:"Sumo",name:"Sumo Sunrise Plus",id:"SPA808794MR",tags:["No features"],tagTypes:[""],signup:false},
+      {retailer:"Powershop Australia",name:"Switch Saver",id:"POD803037MR",tags:["Discount applied","Sign-up online"],tagTypes:["warn","good"],signup:true},
+      {retailer:"Red Energy",name:"Red Power5",id:"RED795290MR",tags:["Zero-price period","Incentive"],tagTypes:["good","good"],signup:false},
+      {retailer:"Kogan Energy",name:"Kogan Energy with free FIRST",id:"PO2797677MR",tags:["Incentive"],tagTypes:["good"],signup:false},
+      {retailer:"EnergyAustralia",name:"Home 365 - Time of Use",id:"TRU796253MR",tags:["1 year contract","Incentive","Sign-up online"],tagTypes:["warn","good","good"],signup:true},
+      {retailer:"Momentum Energy",name:"Home Comfort Electricity",id:"MOM799902MR",tags:["Sign-up online"],tagTypes:["good"],signup:true},
+      {retailer:"AGL",name:"Residential Smart Saver - 3rd Party",id:"AGD802364MR",tags:["Sign-up online"],tagTypes:["good"],signup:true},
+      {retailer:"Origin Energy",name:"Origin Weekday Shift - Oct'26 (Time of Use)",id:"OR2812425MR",tags:["1 year contract"],tagTypes:["warn"],signup:false},
+      {retailer:"ENGIE",name:"VIC ENGIE - Perks Elec",id:"ENG814153MR",tags:["Other contract","Incentive"],tagTypes:["warn","good"],signup:false},
+      {retailer:"Diamond Energy Pty Ltd",name:"Diamond Everyday - Time of Use",id:"DIA780037MR",tags:["Discount applied","Pay on time discount"],tagTypes:["warn","warn"],signup:false},
+      {retailer:"Dodo Power & Gas",name:"Real Deal - Time of Use",id:"DOD771013MR",tags:["No features"],tagTypes:[""],signup:false},
+      {retailer:"CovaU",name:"Super Saver Residential TOU",id:"COV803230MR",tags:["Incentive","Sign-up online"],tagTypes:["good","good"],signup:true},
+      {retailer:"Nectr",name:"Midday Power Saver - Powercor",id:"NEC794551SR",tags:["Midday Power Saver","Zero-price period"],tagTypes:["good","good"],signup:false},
+      {retailer:"Amber Electric",name:"Standing Offer: Midday Power Saver",id:"AMB798853SR",tags:["Midday Power Saver","Zero-price period","Direct debit only"],tagTypes:["good","good","warn"],signup:false},
+      {retailer:"Flow Power",name:"Victorian Midday Power Saver",id:"FLO803051SR",tags:["Midday Power Saver","Zero-price period","Direct debit only"],tagTypes:["good","good","warn"],signup:false},
+      {retailer:"Indigo Power",name:"Indigo Power Retail - Community Energy Hub Plan Powercor",id:"IND808432MR",tags:["No features"],tagTypes:[""],signup:false},
+      {retailer:"Blue NRG Pty Ltd",name:"Blue VDO TOU",id:"BLU750708SR",tags:["Victorian Default Offer"],tagTypes:["good"],signup:false},
+      {retailer:"Next Business Energy Pty Ltd",name:"NBE Standing Resi VIC Powercor",id:"NEX811690SR",tags:["No features"],tagTypes:[""],signup:false}
+    ];
+
+    const ids = ["dailyUse","solarGeneration","selfUse","battery","efficiency","importRate","fitRate","supplyRate","currentAnnual","search","sort"];
+    const byId = (id) => document.getElementById(id);
+    const money = (value) => "$" + Math.round(value).toLocaleString("en-AU");
+    const numberValue = (id, fallback = 0) => {
+      const raw = byId(id).value.trim();
+      if (raw === "") return fallback;
+      const value = Number(raw);
+      return Number.isFinite(value) ? Math.max(0, value) : fallback;
+    };
+    const optionalRate = (input) => input.value.trim() === "" ? null : Math.max(0, Number(input.value) || 0);
+    const esc = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const currentPlanCost = () => {
+      const raw = byId("currentAnnual").value.trim();
+      if (raw === "") return null;
+      const value = Number(raw);
+      return Number.isFinite(value) ? Math.max(0, value) : null;
+    };
+
+    const quoteKey = "energy-plan-comparison-quotes-v1";
+    let quoteValues = {};
+    try {
+      quoteValues = JSON.parse(localStorage.getItem(quoteKey) || "{}");
+    } catch (_) {
+      quoteValues = {};
+    }
+    const publishedCost = (plan) => {
+      const value = Number(quoteValues[plan.id]);
+      return Number.isFinite(value) && value > 0 ? value : null;
+    };
+    const saveQuoteValues = () => {
+      try { localStorage.setItem(quoteKey, JSON.stringify(quoteValues)); } catch (_) {}
+    };
+
+    function dailyScenario() {
+      const load = numberValue("dailyUse");
+      const solar = numberValue("solarGeneration");
+      const directShare = numberValue("selfUse", 35) / 100;
+      const batteryCapacity = numberValue("battery");
+      const efficiency = Math.min(100, numberValue("efficiency", 90)) / 100;
+      const solarDirect = Math.min(load, solar * directShare);
+      const surplus = Math.max(0, solar - solarDirect);
+      const batteryCharge = Math.min(surplus, batteryCapacity);
+      const batteryToHome = Math.min(Math.max(0, load - solarDirect), batteryCharge * efficiency);
+      const exported = Math.max(0, surplus - batteryCharge);
+      return {load, solarDirect, batteryToHome, exported};
+    }
+
+    function rowDetails(plan, index) {
+      const notes = plan.notes ? "<p>" + esc(plan.notes) + "</p>" : "";
+      const rates = plan.rates ? "<p><strong>Rates shown on the offer page.</strong> " + esc(plan.rates) + "</p>" : "<p>Offer-specific rates were not captured for this plan. Add the retailer’s current rates below if available.</p>";
+      return "<details class=\"offer-details\"><summary>Offer details & tariff overrides</summary><div class=\"detail-body\">" + notes + rates +
+        "<div class=\"rate-grid\"><div class=\"rate-field\"><label for=\"rate-" + index + "\">Effective import rate</label><input class=\"rate-input override-import\" id=\"rate-" + index + "\" data-index=\"" + index + "\" type=\"number\" min=\"0\" step=\"0.1\" placeholder=\"Use shared rate\"><small>¢/kWh · blank uses the shared value</small></div>" +
+        "<div class=\"rate-field\"><label for=\"fit-" + index + "\">Feed-in tariff</label><input class=\"rate-input override-fit\" id=\"fit-" + index + "\" data-index=\"" + index + "\" type=\"number\" min=\"0\" step=\"0.1\" placeholder=\"Use shared rate\"><small>¢/kWh · blank uses the shared value</small></div>" +
+        "<div class=\"rate-field\"><label for=\"supply-" + index + "\">Supply charge</label><input class=\"rate-input override-supply\" id=\"supply-" + index + "\" data-index=\"" + index + "\" type=\"number\" min=\"0\" step=\"0.1\" placeholder=\"Use shared charge\"><small>¢/day · blank uses the shared value</small></div></div></div></details>";
+    }
+
+    function modelPlanCost(plan, daily) {
+      const base = publishedCost(plan);
+      if (base === null) return null;
+      const importRate = plan.importOverride === null || plan.importOverride === undefined ? numberValue("importRate") : plan.importOverride;
+      const fitRate = plan.fitOverride === null || plan.fitOverride === undefined ? numberValue("fitRate") : plan.fitOverride;
+      const supplyRate = plan.supplyOverride === null || plan.supplyOverride === undefined ? numberValue("supplyRate") : plan.supplyOverride;
+      const avoidedImport = (daily.solarDirect + daily.batteryToHome) * importRate * 365 / 100;
+      const exportCredit = daily.exported * fitRate * 365 / 100;
+      const annualSupply = supplyRate * 365 / 100;
+      const maxAvoidable = Math.max(0, base - annualSupply);
+      return Math.max(0, base - Math.min(avoidedImport, maxAvoidable) - exportCredit);
+    }
+
+    function makeRow(plan, index, order) {
+      const tags = plan.tags.map((tag, tagIndex) => "<span class=\"tag " + esc(plan.tagTypes[tagIndex] || "") + "\">" + esc(tag) + "</span>").join("");
+      const quote = publishedCost(plan);
+      const modeled = quote === null ? null : modelPlanCost(plan, dailyScenario());
+      const current = currentPlanCost();
+      const saving = current === null || modeled === null ? null : current - modeled;
+      const savingClass = saving === null ? "" : (saving >= 0 ? " positive" : " negative");
+      const savingText = saving === null ? "—" : (saving >= 0 ? "+" : "−") + money(Math.abs(saving));
+      const quoteText = quote === null ? "" : String(quote);
+      const modeledText = modeled === null ? "—" : money(modeled);
+      const rankText = quote === null ? "—" : order;
+      return "<tr data-index=\"" + index + "\"><td class=\"rank\" data-rank>" + rankText + "</td><td><span class=\"offer-name\">" + esc(plan.name) + "</span><span class=\"retailer\">" + esc(plan.retailer) + "</span><span class=\"offer-id\">" + esc(plan.id) + "</span>" + rowDetails(plan,index) + "</td><td><input class=\"quote-input\" id=\"quote-" + index + "\" data-index=\"" + index + "\" type=\"number\" min=\"0\" step=\"1\" inputmode=\"decimal\" placeholder=\"Enter quote\" aria-label=\"Annual quote for " + esc(plan.retailer) + "\" value=\"" + quoteText + "\"><span class=\"price-sub\">$/year</span></td><td class=\"price modeled-price\" data-cost>" + modeledText + "<span class=\"price-sub\">scenario / year</span></td><td class=\"saving" + savingClass + "\" data-saving>" + savingText + "<span class=\"price-sub\">enter current cost to compare</span></td><td><div class=\"tag-row\">" + tags + "</div></td></tr>";
+    }
+
+    function saveRateOverrides() {
+      document.querySelectorAll(".override-import, .override-fit, .override-supply").forEach((input) => {
+        const plan = plans[Number(input.dataset.index)];
+        const value = optionalRate(input);
+        if (input.classList.contains("override-import")) plan.importOverride = value;
+        if (input.classList.contains("override-fit")) plan.fitOverride = value;
+        if (input.classList.contains("override-supply")) plan.supplyOverride = value;
+      });
+    }
+
+    function renderRows() {
+      saveRateOverrides();
+      const daily = dailyScenario();
+      plans.forEach((plan) => { plan._modelCost = modelPlanCost(plan, daily); });
+      const query = byId("search").value.trim().toLowerCase();
+      const mode = byId("sort").value;
+      const rows = plans.map((plan,index) => ({plan,index})).filter(({plan}) =>
+        (plan.retailer + " " + plan.name + " " + plan.id + " " + plan.tags.join(" ")).toLowerCase().includes(query));
+      const costValue = (plan) => plan._modelCost === null ? Number.POSITIVE_INFINITY : plan._modelCost;
+      rows.sort((a,b) => {
+        if (mode === "site") {
+          const aQuote = publishedCost(a.plan) ?? Number.POSITIVE_INFINITY;
+          const bQuote = publishedCost(b.plan) ?? Number.POSITIVE_INFINITY;
+          return aQuote - bQuote || a.plan.retailer.localeCompare(b.plan.retailer);
+        }
+        return costValue(a.plan) - costValue(b.plan) || a.plan.retailer.localeCompare(b.plan.retailer);
+      });
+      byId("planRows").innerHTML = rows.length ? rows.map((row,i) => makeRow(row.plan,row.index,i+1)).join("") : "<tr><td colspan=\"6\" class=\"empty\">No plans match that search.</td></tr>";
+      const sortLabel = mode === "site" ? "entered annual quote" : (mode === "saving" && currentPlanCost() !== null ? "savings vs current plan" : "modeled annual cost");
+      byId("resultsCount").textContent = rows.length + " of 25 offers · sorted by " + sortLabel + ".";
+
+      document.querySelectorAll(".quote-input").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          const plan = plans[Number(event.currentTarget.dataset.index)];
+          const raw = event.currentTarget.value.trim();
+          const value = Number(raw);
+          if (raw === "" || !Number.isFinite(value) || value <= 0) delete quoteValues[plan.id];
+          else quoteValues[plan.id] = value;
+          saveQuoteValues();
+          updateModel();
+        });
+        input.addEventListener("change", renderRows);
+      });
+      document.querySelectorAll(".override-import, .override-fit, .override-supply").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          const field = event.currentTarget;
+          const plan = plans[Number(field.dataset.index)];
+          const value = optionalRate(field);
+          if (field.classList.contains("override-import")) plan.importOverride = value;
+          if (field.classList.contains("override-fit")) plan.fitOverride = value;
+          if (field.classList.contains("override-supply")) plan.supplyOverride = value;
+          updateModel();
+        });
+        input.addEventListener("change", renderRows);
+      });
+      updateModel();
+    }
+
+    function updateModel() {
+      byId("selfUseOut").textContent = Math.round(numberValue("selfUse",35)) + "%";
+      const daily = dailyScenario();
+      byId("solarUsedOut").textContent = daily.solarDirect.toFixed(1) + " kWh/day";
+      byId("batteryOut").textContent = daily.batteryToHome.toFixed(1) + " kWh/day";
+      byId("exportOut").textContent = daily.exported.toFixed(1) + " kWh/day";
+
+      plans.forEach((plan,index) => {
+        const modeled = modelPlanCost(plan,daily);
+        plan._modelCost = modeled;
+        const row = document.querySelector("tr[data-index=\"" + index + "\"]");
+        if (!row) return;
+        const costCell = row.querySelector("[data-cost]");
+        const savingCell = row.querySelector("[data-saving]");
+        const current = currentPlanCost();
+        const saving = current === null || modeled === null ? null : current - modeled;
+        costCell.firstChild.nodeValue = modeled === null ? "—" : money(modeled);
+        savingCell.classList.remove("positive", "negative");
+        if (saving === null) {
+          savingCell.firstChild.nodeValue = "—";
+        } else {
+          savingCell.classList.toggle("positive", saving >= 0);
+          savingCell.classList.toggle("negative", saving < 0);
+          savingCell.firstChild.nodeValue = (saving >= 0 ? "+" : "−") + money(Math.abs(saving));
+        }
+      });
+      const sorted = plans.filter((plan) => plan._modelCost !== null).sort((a,b) => a._modelCost - b._modelCost);
+      byId("bestOut").textContent = sorted.length ? money(sorted[0]._modelCost) + " / yr" : "Enter plan quotes";
+      updateRankNumbers();
+    }
+
+    function updateRankNumbers() {
+      const mode = byId("sort").value;
+      const current = currentPlanCost();
+      const costValue = (plan) => plan._modelCost === null ? Number.POSITIVE_INFINITY : plan._modelCost;
+      const sorted = plans.slice().sort((a,b) => {
+        if (mode === "site") {
+          const aQuote = publishedCost(a) ?? Number.POSITIVE_INFINITY;
+          const bQuote = publishedCost(b) ?? Number.POSITIVE_INFINITY;
+          return aQuote - bQuote || a.retailer.localeCompare(b.retailer);
+        }
+        if (mode === "saving" && current !== null) return costValue(a) - costValue(b) || a.retailer.localeCompare(b.retailer);
+        return costValue(a) - costValue(b) || a.retailer.localeCompare(b.retailer);
+      });
+      sorted.forEach((plan,index) => {
+        const row = document.querySelector("tr[data-index=\"" + plans.indexOf(plan) + "\"]");
+        if (row) row.querySelector("[data-rank]").textContent = publishedCost(plan) === null ? "—" : index + 1;
+      });
+    }
+
+    ids.slice(0,9).forEach((id) => {
+      byId(id).addEventListener("input", updateModel);
+      byId(id).addEventListener("change", renderRows);
+    });
+    byId("search").addEventListener("input", renderRows);
+    byId("sort").addEventListener("change", renderRows);
+    renderRows();
+  </script>
+</body>
+</html>
