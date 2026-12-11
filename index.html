@@ -103,6 +103,15 @@
     .rate-field label { font-size: .68rem; font-weight: 650; color: var(--ink); }
     .rate-input { width: 100%; min-width: 0; padding: 7px; border: 1px solid #c8d5ce; border-radius: 7px; background: #fbfcf9; font-size: .76rem; font-variant-numeric: tabular-nums; }
     .rate-field small { color: var(--muted); font-size: .66rem; }
+    .bill-import { margin: 14px 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #f7faf7; }
+    .bill-import > label, .bill-import label { display: block; margin: 8px 0 5px; font-size: .82rem; font-weight: 650; }
+    .bill-import input[type="file"], .bill-import input[type="password"] { width: 100%; max-width: 100%; padding: 8px; border: 1px solid #c8d5ce; border-radius: 8px; background: #fff; font: inherit; font-size: .78rem; }
+    .bill-import small, .bill-import p { color: var(--muted); font-size: .75rem; line-height: 1.45; }
+    .bill-status, .upload-status { display: block; margin-top: 8px; color: var(--green-deep); font-size: .77rem; line-height: 1.4; }
+    .private-upload { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+    .private-upload summary { color: var(--green); font-size: .78rem; font-weight: 650; cursor: pointer; }
+    .private-upload button { margin-top: 9px; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--green); color: #fff; font: inherit; font-size: .78rem; font-weight: 650; cursor: pointer; }
+    .private-upload button:disabled { opacity: .5; cursor: not-allowed; }
     .empty { padding: 24px 10px; text-align: center; color: var(--muted); }
     .bottom-note { margin: 16px 0 0; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; }
     .footer { padding: 0 0 28px; color: var(--muted); font-size: .76rem; }
@@ -170,6 +179,25 @@
         <p class="section-kicker">Your what-if</p>
         <h2 id="scenario-title">Solar & battery inputs</h2>
         <p class="section-intro">Change the assumptions to see a modeled annual cost for each offer.</p>
+
+        <section class="bill-import" aria-labelledby="bill-import-title">
+          <p class="section-kicker">Local bill import</p>
+          <h3 id="bill-import-title">Fill from an electricity bill</h3>
+          <p>Choose a PDF to read its average use, tariff rates, and current charges in this browser. The PDF is not sent anywhere unless you choose the private-repository save option below.</p>
+          <label for="billFile">Electricity bill PDF</label>
+          <input id="billFile" type="file" accept="application/pdf,.pdf">
+          <output class="bill-status" id="billStatus" role="status" aria-live="polite">No bill selected.</output>
+          <details class="private-upload">
+            <summary>Save a copy in my private GitHub repository</summary>
+            <p>This sends the original PDF directly to GitHub and stores it in the private <a href="https://github.com/eliant-code/Energy-Plan" target="_blank" rel="noreferrer">Energy-Plan repository</a>. Anyone with access to that repository can read it, and the upload remains in its commit history.</p>
+            <p>Create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">fine-grained GitHub token</a> limited to the <strong>Energy-Plan</strong> repository with <strong>Contents: Read and write</strong>. The token is sent only to GitHub for the upload, kept in this page's memory, and cleared after the attempt. Do not paste it into chat.</p>
+            <label for="githubToken">Fine-grained token</label>
+            <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste token for this upload">
+            <button type="button" id="saveBillButton" disabled>Save PDF to private repository</button>
+            <small>Saving is optional and happens only when you press the button.</small>
+            <output class="upload-status" id="uploadStatus" role="status" aria-live="polite"></output>
+          </details>
+        </section>
 
         <div class="field">
           <label for="dailyUse">Home electricity use</label>
@@ -253,7 +281,7 @@
       </section>
     </div>
   </main>
-  <footer class="wrap footer">Source: <a href="https://compare.energy.vic.gov.au/" target="_blank" rel="noreferrer">Victorian Energy Compare</a>. Offer prices and terms change; check current retailer details before switching. Inputs stay in this browser and are not uploaded.</footer>
+  <footer class="wrap footer">Source: <a href="https://compare.energy.vic.gov.au/" target="_blank" rel="noreferrer">Victorian Energy Compare</a>. Offer prices and terms change; check current retailer details before switching. Bill PDFs are read locally; a copy is sent to GitHub only if you enter a token and press the save button.</footer>
 
   <script>
     const plans = [
@@ -286,6 +314,8 @@
 
     const ids = ["dailyUse","solarGeneration","selfUse","battery","efficiency","importRate","fitRate","supplyRate","currentAnnual","search","sort"];
     const byId = (id) => document.getElementById(id);
+    let selectedBillFile = null;
+    let pdfModulePromise = null;
     const money = (value) => "$" + Math.round(value).toLocaleString("en-AU");
     const numberValue = (id, fallback = 0) => {
       const raw = byId(id).value.trim();
@@ -474,6 +504,161 @@
         if (row) row.querySelector("[data-rank]").textContent = publishedCost(plan) === null ? "—" : index + 1;
       });
     }
+
+    async function billTextFromPdf(file) {
+      if (!pdfModulePromise) pdfModulePromise = import("./vendor/pdfjs/pdf.min.mjs");
+      const pdfjs = await pdfModulePromise;
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs/pdf.worker.min.mjs", document.baseURI).href;
+      const task = pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false});
+      const pdf = await task.promise;
+      const pages = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        pages.push(content.items.map((item) => item.str || "").join(" "));
+      }
+      return pages.join(" ").replace(/\s+/g, " ");
+    }
+
+    function parseBillDetails(text) {
+      const result = {};
+      const average = text.match(/Average daily usage for this account\s*:\s*([\d,]+(?:\.\d+)?)\s*kWh/i);
+      if (average) result.dailyUse = Number(average[1].replace(/,/g, ""));
+
+      const tariffRows = [
+        /Total\s+Peak\s+([\d,]+(?:\.\d+)?)\s+\$([\d.]+)/i,
+        /Total\s+Off\s+Peak\s+([\d,]+(?:\.\d+)?)\s+\$([\d.]+)/i,
+        /Total\s+Smart\s+Rate\s+([\d,]+(?:\.\d+)?)\s+\$([\d.]+)/i
+      ];
+      let usageTotal = 0;
+      let weightedCents = 0;
+      for (const pattern of tariffRows) {
+        const match = text.match(pattern);
+        if (!match) continue;
+        const kWh = Number(match[1].replace(/,/g, ""));
+        const cents = Number(match[2]) * 100;
+        if (Number.isFinite(kWh) && Number.isFinite(cents)) {
+          usageTotal += kWh;
+          weightedCents += kWh * cents;
+        }
+      }
+      if (usageTotal > 0) result.importRate = weightedCents / usageTotal;
+
+      const supply = text.match(/Service to Property Charge\s+([\d.]+)\s+days?\s+\$([\d.]+)\s*\/\s*day/i);
+      if (supply) result.supplyRate = Number(supply[2]) * 100;
+
+      const days = text.match(/\bFrom\b[\s\S]{0,180}?\((\d+)\s+days?\)/i) || text.match(/\b(\d+)\s+days?\b/i);
+      const currentCharges = text.match(/Total Electricity Charges\s+\$([\d,]+\.\d{2})/i);
+      if (days && currentCharges) {
+        const billDays = Number(days[1]);
+        const amount = Number(currentCharges[1].replace(/,/g, ""));
+        if (billDays > 0 && Number.isFinite(amount)) result.currentAnnual = amount * 365 / billDays;
+      }
+      return result;
+    }
+
+    function applyBillDetails(details) {
+      const updated = [];
+      const setValue = (id, value, decimals) => {
+        if (!Number.isFinite(value)) return;
+        byId(id).value = value.toFixed(decimals);
+        updated.push(id);
+      };
+      setValue("dailyUse", details.dailyUse, 2);
+      setValue("importRate", details.importRate, 2);
+      setValue("supplyRate", details.supplyRate, 2);
+      setValue("currentAnnual", details.currentAnnual, 2);
+      renderRows();
+      const labels = {
+        dailyUse: "average daily use",
+        importRate: "weighted import rate",
+        supplyRate: "supply charge",
+        currentAnnual: "annualized current charges"
+      };
+      const summary = updated.map((id) => labels[id]).join(", ");
+      byId("billStatus").textContent = summary
+        ? "Read locally and filled " + summary + ". Check the values before comparing. No feed-in tariff was found on this bill."
+        : "The PDF opened, but I could not find the expected usage or charge lines. You can enter values manually.";
+    }
+
+    function updateUploadButton() {
+      byId("saveBillButton").disabled = !selectedBillFile || !byId("githubToken").value.trim();
+    }
+
+    async function uploadBillToPrivateRepo() {
+      const token = byId("githubToken").value.trim();
+      if (!selectedBillFile || !token) return;
+      if (selectedBillFile.size > 20 * 1024 * 1024) {
+        byId("uploadStatus").textContent = "This PDF is over the 20 MB upload limit.";
+        return;
+      }
+      byId("saveBillButton").disabled = true;
+      byId("uploadStatus").textContent = "Sending the PDF directly to the private GitHub repository…";
+      try {
+        const bytes = new Uint8Array(await selectedBillFile.arrayBuffer());
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        const path = "bills/electricity-bill-" + new Date().toISOString().replace(/[:.]/g, "-") + ".pdf";
+        const response = await fetch("https://api.github.com/repos/eliant-code/Energy-Plan/contents/" + path, {
+          method: "PUT",
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + token,
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "Save electricity bill from plan comparison",
+            content: btoa(binary)
+          })
+        });
+        if (!response.ok) {
+          byId("uploadStatus").textContent = response.status === 401 || response.status === 403
+            ? "GitHub rejected the token. Check that it is unexpired and has Contents: Read and write access to Energy-Plan."
+            : "GitHub could not save the PDF (HTTP " + response.status + "). The bill was not saved.";
+          return;
+        }
+        byId("uploadStatus").textContent = "Saved to the private repository at " + path + ".";
+      } catch (_) {
+        byId("uploadStatus").textContent = "Upload failed. Check your connection and token; the page did not send the PDF anywhere else.";
+      } finally {
+        byId("githubToken").value = "";
+        updateUploadButton();
+      }
+    }
+
+    byId("billFile").addEventListener("change", async (event) => {
+      const file = event.currentTarget.files && event.currentTarget.files[0];
+      selectedBillFile = file || null;
+      byId("uploadStatus").textContent = "";
+      updateUploadButton();
+      if (!file) {
+        byId("billStatus").textContent = "No bill selected.";
+        return;
+      }
+      if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+        byId("billStatus").textContent = "Choose a PDF electricity bill.";
+        selectedBillFile = null;
+        updateUploadButton();
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        byId("billStatus").textContent = "This PDF is over the 20 MB reading limit.";
+        return;
+      }
+      byId("billStatus").textContent = "Reading the PDF in this browser…";
+      try {
+        const text = await billTextFromPdf(file);
+        applyBillDetails(parseBillDetails(text));
+      } catch (_) {
+        byId("billStatus").textContent = "I could not read this PDF. You can enter values manually or save the original to the private repository below.";
+      }
+    });
+
+    byId("githubToken").addEventListener("input", updateUploadButton);
+    byId("saveBillButton").addEventListener("click", uploadBillToPrivateRepo);
 
     ids.slice(0,9).forEach((id) => {
       byId(id).addEventListener("input", updateModel);
